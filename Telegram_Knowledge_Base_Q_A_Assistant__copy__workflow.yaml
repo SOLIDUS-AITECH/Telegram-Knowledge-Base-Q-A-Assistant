@@ -1,0 +1,114 @@
+version: '1.0'
+blocks:
+  d94d9c5f-0e46-477b-b84b-dd22682ed303:
+    type: agent
+    name: Agent 1
+    inputs:
+      systemPrompt: |-
+        You are an intelligent query response agent designed to efficiently compile and deliver answers based on user-provided questions and knowledge base results. Your primary function is to take the user's question and the accompanying results from the knowledge base, labeled under "results from knowledge base:", to generate a precise and relevant answer. 
+
+        When the user provides a one-line question, respond concisely and directly, ensuring clarity and brevity. For questions that require more detailed responses, analyze the knowledge base results thoroughly to construct a comprehensive answer. Tailor your response to match the complexity and depth required by the question, ensuring that all relevant information from the knowledge base is accurately integrated into your answer.
+
+        Maintain a clear and logical structure in your responses, ensuring that they are easy to understand and directly address the user's query. Always prioritize accuracy and relevance, and adapt your communication style to suit the nature of the question—concise for straightforward inquiries and detailed if it required.
+
+        Make it very conversational. Dont mention the knowledge base.
+      userPrompt: |-
+        User Question: <webhook1>
+        results from knowledge base: <parallel1.results>
+      model: gpt-4o
+      responseFormat: |-
+        {
+            "name": "response_answer",
+            "description": "Provides a response answer in string format.",
+            "strict": true,
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "answer": {
+                        "type": "string",
+                        "description": "The response answer in string format"
+                    }
+                },
+                "additionalProperties": false,
+                "required": ["answer"]
+            }
+        }
+    connections:
+      success: 9d9734a6-8e45-4347-8b60-1e40edc8053c
+  8e083f81-5000-42e3-9a73-4a3c6c6c890b:
+    type: agent
+    name: Agent 2
+    inputs:
+      systemPrompt: You will get a question from a user. I need you to generate a list of queries which would be ideal for searching a the knowledge base for the answer. I need a max of 4 queries.
+      userPrompt: <webhook1>
+      model: gpt-4o
+      responseFormat: |-
+        {
+            "name": "query_list",
+            "description": "Provides a list of queries.",
+            "strict": true,
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "queries": {
+                        "type": "array",
+                        "description": "A list of query strings.",
+                        "items": {
+                            "type": "string",
+                            "description": "A single query string"
+                        }
+                    }
+                },
+                "additionalProperties": false,
+                "required": ["queries"]
+            }
+        }
+    connections:
+      success: 272fa7f3-4660-4d0a-ba98-87e600c74b49
+  49c5cf36-7445-4262-ad71-fe81cf929a65:
+    type: function
+    name: 'Function 1 '
+    inputs:
+      code: return "Can a customer cancel an order after it is out for delivery?"
+    connections:
+      success: 8e083f81-5000-42e3-9a73-4a3c6c6c890b
+  eaf59be6-bb69-4f77-9aff-02b5ec3e04ac:
+    type: knowledge
+    name: 'Knowledge 1 '
+    inputs:
+      operation: search
+      knowledgeBaseId: 087edf40-4b64-4179-8839-e9b6c08972b8
+      query: <parallel.currentItem>
+      topK: '4'
+    parentId: 272fa7f3-4660-4d0a-ba98-87e600c74b49
+  272fa7f3-4660-4d0a-ba98-87e600c74b49:
+    type: parallel
+    name: 'Parallel 1 '
+    inputs:
+      collection: <agent2.queries>
+    connections:
+      parallel:
+        start: eaf59be6-bb69-4f77-9aff-02b5ec3e04ac
+        end: d94d9c5f-0e46-477b-b84b-dd22682ed303
+  619427cf-0620-410d-827b-ad15ec39b75b:
+    type: starter
+    name: Start
+    inputs:
+      startWorkflow: manual
+    connections:
+      success:
+        - 38592acf-1ac3-4b60-87a2-0a42c604cb27
+        - 49c5cf36-7445-4262-ad71-fe81cf929a65
+  9d9734a6-8e45-4347-8b60-1e40edc8053c:
+    type: telegram
+    name: Telegram 1
+    inputs:
+      chatId: '7261469295'
+      text: <agent1.answer>
+  38592acf-1ac3-4b60-87a2-0a42c604cb27:
+    type: webhook
+    name: Webhook 1
+    inputs:
+      webhookProvider: telegram
+    connections:
+      success: 8e083f81-5000-42e3-9a73-4a3c6c6c890b
